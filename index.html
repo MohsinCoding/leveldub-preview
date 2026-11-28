@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leveled Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Streaming-style dark stage. Globe fills the top; the intake sits in the lower middle. */
+:root{
+  color-scheme:dark;
+  --bg:#0a0f1d;          /* night stage */
+  --surface:#121a2c;     /* controls */
+  --surface-2:#1a2439;   /* hover / menus */
+  --line:rgba(201,214,255,.12);
+  --text:#eef1f8;
+  --muted:#98a2b8;
+  --accent:#f4b740;          /* brand accent: saffron */
+  --accent-ink:#1d1405;
+  --cool:#8fb0ff;          /* secondary: cool blue */
+  --ok:#5ad49a;
+  --err:#ff8a65;
+  --f-display:"Bricolage Grotesque",system-ui,sans-serif;
+  --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{position:relative;min-height:100svh;display:flex;flex-direction:column;overflow-x:clip;
+  background:radial-gradient(1200px 600px at 50% 30%,rgba(143,176,255,.10),transparent 60%),var(--bg)}
+.nav,.stage{position:relative;z-index:1}
+
+/* floating words: background only, never over the globe or the controls */
+.words{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.word{position:absolute;opacity:0;white-space:nowrap;will-change:transform,opacity;
+  font-family:var(--f-display),"Noto Sans","Segoe UI","Hiragino Sans","Yu Gothic UI","Microsoft YaHei","Malgun Gothic","Nirmala UI","Leelawadee UI",sans-serif;
+  font-weight:500;color:var(--text);letter-spacing:-.005em;line-height:1.1}
+
+/* nav */
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:18px max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:-.01em}
+
+/* stage */
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;min-height:0;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) clamp(32px,7vh,72px) max(16px,env(safe-area-inset-left,0px))}
+.globe{position:relative;flex:1;width:100%;min-height:280px}
+.globe canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.6vw,40px);line-height:1.08;letter-spacing:-.02em;text-align:center;margin:18px 0 22px;text-wrap:balance;max-width:24ch}
+h1 em{font-style:normal;color:var(--accent)}
+
+.intake{width:min(600px,100%);display:flex;flex-direction:column;gap:12px}
+
+.tabs{align-self:center;display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.tabs button{border:0;background:none;border-radius:999px;padding:6px 14px;font-size:13px;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface-2);color:var(--text)}
+
+.field{display:flex;align-items:center;gap:10px;min-height:54px;padding:6px 6px 6px 20px;border-radius:999px;
+  background:rgba(18,26,44,.55);border:1px solid var(--line);transition:border-color .15s}
+.field:focus-within{border-color:rgba(201,214,255,.32)}
+.field.invalid{border-color:rgba(255,138,101,.55)}
+.field input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:15px;padding:8px 0}
+.field input::placeholder{color:var(--muted)}
+.field.drop{border-style:dashed;cursor:pointer}
+.field.drop.over{border-color:var(--accent);background:rgba(244,183,64,.06)}
+.drop-text{flex:1;min-width:0;font-size:14.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop-text b{color:var(--text);font-weight:600}
+.drop-text u{color:var(--accent);text-underline-offset:3px}
+
+.go{flex:none;display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;
+  background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:background .15s,color .15s,transform .1s}
+.go:hover:not(:disabled){transform:scale(1.05)}
+.go:disabled{background:rgba(255,255,255,.06);color:var(--muted);cursor:not-allowed}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.msg{margin:-4px 0 0 20px;font-size:13px;color:var(--err)}
+.msg:empty{display:none}
+
+/* language + level: two small pills centred under the input */
+.pair{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.sel{position:relative}
+.sel-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 15px;border-radius:999px;
+  background:none;border:1px solid var(--line);font-size:13.5px;cursor:pointer;transition:border-color .15s,background .15s}
+.sel-btn:hover{border-color:rgba(201,214,255,.28);background:rgba(255,255,255,.03)}
+.sel-btn[aria-expanded="true"]{border-color:rgba(201,214,255,.32);background:rgba(255,255,255,.04)}
+.sel-val{display:inline-flex;align-items:center;font-weight:500;white-space:nowrap}
+.sel-val.placeholder{color:var(--muted)}
+.chev{flex:none;color:var(--muted);transition:transform .15s}
+.sel-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.code{display:inline-grid;place-items:center;height:18px;padding:0 5px;margin-right:6px;border-radius:5px;
+  font-family:var(--f-mono);font-size:10.5px;background:var(--accent);color:var(--accent-ink)}
+
+.menu{position:absolute;z-index:10;top:calc(100% + 6px);left:0;min-width:max(100%,190px);padding:4px;border-radius:14px;
+  background:var(--surface-2);border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.45);max-height:min(300px,50vh);overflow:auto}
+.opt{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:none;border-radius:10px;padding:7px 10px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.opt:hover{background:rgba(255,255,255,.05)}
+.opt[aria-selected="true"]{color:var(--accent)}
+.opt .lv{flex:none;width:26px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.opt[aria-selected="true"] .lv{color:var(--accent)}
+.opt b{font-weight:500}
+
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="words" id="words" aria-hidden="true"></div>
+  <header class="nav">
+    <div class="brand">Leveled Up</div>
+  </header>
+
+  <main class="stage">
+    <div class="globe">
+      <canvas id="globe" aria-hidden="true"></canvas>
+    </div>
+
+    <h1>Watch what you enjoy,<br> <em>at your level.</em></h1>
+
+    <form class="intake" id="intake" novalidate>
+      <div class="tabs" role="tablist" aria-label="Video source">
+        <button type="button" role="tab" id="tabLink" aria-selected="true">Paste link</button>
+        <button type="button" role="tab" id="tabFile" aria-selected="false">Upload MP4</button>
+      </div>
+
+      <!-- 1. Input -->
+      <div class="field" id="field">
+        <input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link" aria-label="YouTube link" aria-describedby="msg">
+        <button type="submit" class="go" id="goLink" title="Generate" disabled><span class="sr-only">Generate</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+
+      <div class="field drop" id="drop" tabindex="0" role="button" aria-label="Choose an MP4 file" hidden>
+        <span class="drop-text" id="dropText">Drop an MP4 here or <u>browse</u></span>
+        <input type="file" id="file" accept="video/mp4,.mp4" hidden>
+        <button type="submit" class="go" id="goFile" title="Generate" disabled><span class="sr-only">Generate</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+
+      <p class="msg" id="msg" role="status"></p>
+
+      <div class="pair">
+        <!-- 2. Language -->
+        <div class="sel" id="langSel">
+          <button type="button" class="sel-btn" id="langBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="sel-val placeholder" id="langVal">Language</span>
+            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="menu" id="langMenu" role="listbox" aria-label="Language of the video" hidden></div>
+        </div>
+
+        <!-- 3. Desired level -->
+        <div class="sel lvl" id="lvlSel">
+          <button type="button" class="sel-btn" id="lvlBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="sel-val placeholder" id="lvlVal">Desired level</span>
+            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="menu" id="lvlMenu" role="listbox" aria-label="Desired level" hidden></div>
+        </div>
+      </div>
+
+    </form>
+  </main>
+</div>
+
+<script src="vendor/d3-array.min.js"></script>
+<script src="vendor/d3-geo.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="vendor/land-50m.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+
+  /* ---------- choices ---------- */
+  // Both dropdowns start empty and show a placeholder until the user picks something.
+  const LANGUAGES = [
+    ["en","English"],["es","Spanish"],["fr","French"],["de","German"],["it","Italian"],["pt","Portuguese"],
+    ["ja","Japanese"],["ko","Korean"],["zh","Mandarin Chinese"],["hi","Hindi"],["ar","Arabic"],["ru","Russian"]
+  ];
+  const LEVELS = [
+    ["A1","Beginner"],["A2","Elementary"],["B1","Intermediate"],
+    ["B2","Upper intermediate"],["C1","Advanced"],["C2","Proficient"]
+  ];
+  let language = null, level = null;
+  const langMenu = $("#langMenu"), lvlMenu = $("#lvlMenu");
+
+  function renderChoices(){
+    langMenu.innerHTML = LANGUAGES.map(([c,n]) =>
+      `<button type="button" class="opt" role="option" data-v="${c}" aria-selected="${c===language}"><b>${n}</b></button>`).join("");
+    lvlMenu.innerHTML = LEVELS.map(([c,n]) =>
+      `<button type="button" class="opt" role="option" data-v="${c}" aria-selected="${c===level}"><span class="lv">${c}</span><b>${n}</b></button>`).join("");
+    const lang = LANGUAGES.find(l => l[0]===language), lvl = LEVELS.find(l => l[0]===level);
+    const lv = $("#lvlVal"), lg = $("#langVal");
+    lg.textContent = lang ? lang[1] : "Language";          lg.classList.toggle("placeholder", !lang);
+    lv.innerHTML = lvl ? `<span class="code">${lvl[0]}</span>${lvl[1]}` : "Desired level"; lv.classList.toggle("placeholder", !lvl);
+  }
+  renderChoices();
+
+  /* ---------- input ---------- */
+  const field=$("#field"), url=$("#url"), drop=$("#drop"), file=$("#file"), msg=$("#msg");
+  const YT = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?(.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)[\w-]{11}/i;
+  let mode = "link", chosen = null, linkOk = false;
+  function updateGo(){
+    const picked = !!(language && level);
+    $("#goLink").disabled = !(linkOk && picked);
+    $("#goFile").disabled = !(chosen && picked);
+  }
+
+  const say = t => { msg.textContent = t || ""; };   // only errors are shown; empty hides the line
+
+  function checkLink(){
+    const v = url.value.trim();
+    field.classList.remove("invalid");
+    linkOk = !!v && YT.test(v);
+    updateGo();
+    if(!v || linkOk) return say();
+    field.classList.add("invalid");
+    say("That doesn't look like a YouTube link. Try one that starts with youtube.com or youtu.be.");
+  }
+  function setMode(m){
+    mode = m;
+    $("#tabLink").setAttribute("aria-selected", m==="link");
+    $("#tabFile").setAttribute("aria-selected", m==="file");
+    field.hidden = m!=="link"; drop.hidden = m!=="file";
+    if(m==="link") checkLink();
+    else say();
+  }
+  function takeFile(f){
+    if(!f) return;
+    if(!/\.mp4$/i.test(f.name) && f.type!=="video/mp4"){
+      chosen = null; updateGo();
+      $("#dropText").innerHTML = 'Drop an MP4 here or <u>browse</u>';
+      return say("Only .mp4 files work right now. Convert the video and upload it again.");
+    }
+    chosen = f; updateGo();
+    const mb = (f.size/1048576).toFixed(1);
+    $("#dropText").innerHTML = `<b></b> · ${mb} MB`; $("#dropText b").textContent = f.name;
+    say();
+  }
+
+  url.addEventListener("input", checkLink);
+  $("#tabLink").onclick = () => setMode("link");
+  $("#tabFile").onclick = () => setMode("file");
+  drop.addEventListener("click", e => { if(!e.target.closest(".go")) file.click(); });
+  drop.addEventListener("keydown", e => { if((e.key==="Enter"||e.key===" ") && e.target===drop){ e.preventDefault(); file.click(); }});
+  file.addEventListener("change", e => takeFile(e.target.files[0]));
+  ["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+  drop.addEventListener("drop", e => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
+
+  $("#intake").addEventListener("submit", e => {
+    e.preventDefault();
+    const ready = !(mode==="link" ? $("#goLink") : $("#goFile")).disabled;
+    if(!ready) return;
+    const payload = { source: mode==="link" ? url.value.trim() : chosen.name, videoLanguage: language, level };
+    console.log("Generate", payload);
+    // TODO: send payload to the processing service and open the processing screen.
+  });
+
+  /* ---------- dropdowns ---------- */
+  const SELS = [[$("#langBtn"),langMenu],[$("#lvlBtn"),lvlMenu]];
+  const closeAll = except => SELS.forEach(([b,m]) => { if(b!==except){ b.setAttribute("aria-expanded","false"); m.hidden = true; }});
+  SELS.forEach(([b,m]) => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const open = b.getAttribute("aria-expanded")==="true";
+    closeAll(b); b.setAttribute("aria-expanded", !open); m.hidden = open;
+    if(!open) m.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }));
+  document.addEventListener("click", e => { if(!e.target.closest(".sel")) closeAll(); });
+  document.addEventListener("keydown", e => { if(e.key==="Escape") closeAll(); });
+  langMenu.addEventListener("click", e => { const o = e.target.closest(".opt"); if(!o) return; language = o.dataset.v; renderChoices(); updateGo(); closeAll(); });
+  lvlMenu.addEventListener("click", e => { const o = e.target.closest(".opt"); if(!o) return; level = o.dataset.v; renderChoices(); updateGo(); closeAll(); });
+
+  /* ---------- floating words ---------- */
+  // Everyday words from many languages, shown as faint background texture. Only the word is displayed;
+  // the language code sets the element's lang so the browser picks the right font for each script.
+  const WORDS = {
+    es: ["Hola","Gracias","Amigo","Buenos días","Por favor","Salud","Vamos"],
+    fr: ["Bonjour","Merci","Bienvenue","Bon voyage","Enchanté","À bientôt"],
+    de: ["Hallo","Danke","Willkommen","Prost","Guten Morgen","Freund"],
+    it: ["Ciao","Grazie","Bellissimo","Prego","Andiamo","Buongiorno"],
+    pt: ["Olá","Obrigado","Saudade","Tudo bem?","Bem-vindo"],
+    nl: ["Dank je","Gezellig"],
+    ja: ["こんにちは","ありがとう","ようこそ","おはよう","友達","いただきます"],
+    zh: ["你好","谢谢","欢迎","朋友","加油"],
+    ko: ["안녕하세요","감사합니다","사랑해","환영합니다","화이팅"],
+    ar: ["مرحبا","شكرا","أهلاً وسهلاً","صديق"],
+    fa: ["سلام","ممنون"],
+    hi: ["नमस्ते","धन्यवाद","स्वागत है","दोस्त"],
+    ru: ["Привет","Спасибо","Добро пожаловать","Друг"],
+    tr: ["Merhaba","Teşekkürler","Hoş geldiniz"],
+    el: ["Γεια σου","Ευχαριστώ","Καλημέρα"],
+    he: ["שלום","תודה"],
+    sw: ["Jambo","Asante","Karibu","Hakuna matata"],
+    vi: ["Xin chào","Cảm ơn"],
+    th: ["สวัสดี","ขอบคุณ"],
+    sv: ["Hej","Tack","Fika"],
+    da: ["Hygge"],
+    fi: ["Kiitos"],
+    pl: ["Cześć","Dziękuję"],
+    id: ["Selamat datang","Terima kasih"],
+    tl: ["Kumusta","Salamat"],
+    zu: ["Sawubona","Ngiyabonga"],
+    ga: ["Dia dhuit","Sláinte"],
+    haw: ["Aloha","Mahalo"]
+  };
+  const WORD_LIST = Object.entries(WORDS).flatMap(([lang, list]) => list.map(w => [w, lang]));
+
+  (function floatingWords(){
+    const app = $(".app"), layer = $("#words");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const live = new Set();
+    const recent = [];                 // centres of the last few words, so new ones land somewhere else
+    let deck = [];
+    const nextWord = () => { if(!deck.length) deck = WORD_LIST.slice().sort(() => Math.random() - .5); return deck.pop(); };
+
+    // Areas the words must stay out of, in .app coordinates
+    function blocked(){
+      const a = app.getBoundingClientRect(), pad = 18, rects = [];
+      const box = (el, p = pad) => { if(!el || el.hidden) return; const r = el.getBoundingClientRect();
+        rects.push({ l: r.left - a.left - p, t: r.top - a.top - p, r: r.right - a.left + p, b: r.bottom - a.top + p }); };
+      box($(".nav"), 8); box($("h1")); box($("#intake"));
+      live.forEach(w => rects.push(w._box));
+      const g = $("#globe").getBoundingClientRect();
+      const circle = { x: g.left - a.left + g.width/2, y: g.top - a.top + g.height/2 - 4, r: Math.min(g.width*0.42, g.height*0.45) + 30 };
+      return { rects, circle };
+    }
+    function hits(b, { rects, circle }){
+      if(rects.some(o => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t)) return true;
+      const nx = Math.max(b.l, Math.min(circle.x, b.r)), ny = Math.max(b.t, Math.min(circle.y, b.b)); // nearest point of box to globe centre
+      return Math.hypot(nx - circle.x, ny - circle.y) < circle.r;
+    }
+
+    function spawn(startAt = 0){  // startAt: fraction of the word's life already elapsed
+      const [word, lang] = nextWord();
+      const el = document.createElement("span");
+      el.className = "word"; el.lang = lang; el.textContent = word;
+      const size = 18 + Math.round(Math.random()*8);            // 18–26px
+      el.style.fontSize = size + "px";
+      layer.appendChild(el);
+      const w = el.offsetWidth, h = el.offsetHeight, W = app.clientWidth, H = app.clientHeight, avoid = blocked();
+
+      // Best of many: among free spots, take the one farthest from where recent and current words were.
+      const others = recent.concat([...live].map(x => x._c));
+      let best = null, bestD = -1;
+      for(let i = 0; i < 60; i++){
+        const x = 12 + Math.random()*(W - w - 24), y = 60 + Math.random()*(H - h - 80);
+        const b = { l: x - 12, t: y - 12, r: x + w + 12, b: y + h + 12 };
+        if(x < 0 || hits(b, avoid)) continue;
+        const c = { x: x + w/2, y: y + h/2 };
+        const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - c.x, o.y - c.y))) : Infinity;
+        if(d > bestD){ bestD = d; best = { x, y, b, c }; }
+      }
+      if(!best){ el.remove(); return false; }   // no free spot right now; the next tick tries again
+
+      el.style.left = best.x + "px"; el.style.top = best.y + "px";
+      el._box = best.b; el._c = best.c; live.add(el);
+      recent.push(best.c); if(recent.length > 10) recent.shift();
+
+      const peak = 0.2 + (size - 18)/8 * 0.12;                   // larger words a touch brighter
+      const life = 6000 + Math.random()*2500;                    // 6–8.5 s from fade-in to gone
+      const drift = reduceMotion ? 0 : 6;                         // reduced motion: fade only, no movement
+      el.animate([
+        { opacity: 0,    transform: `translateY(${drift}px)` },
+        { opacity: peak, offset: .25 },
+        { opacity: peak, offset: .7 },
+        { opacity: 0,    transform: `translateY(${-drift}px)` }
+      ], { duration: life, delay: -startAt*life, easing: "ease-in-out", fill: "forwards" })
+        .onfinish = () => { live.delete(el); el.remove(); };
+      return true;
+    }
+
+    // Endless loop: a new word roughly every 0.8 s, so one is always fading in while another fades out.
+    const maxLive = () => app.clientWidth < 720 ? 5 : 9;
+    for(let i = 0; i < maxLive(); i++) spawn(i / maxLive());   // staggered start so the first frame is already mid-cycle
+    setInterval(() => { if(!document.hidden && live.size < maxLive()) spawn(); }, 800);
+  })();
+
+  /* ---------- globe ---------- */
+  // Coastlines: Natural Earth 1:50m land via world-atlas (vendor/land-50m.js), drawn with d3-geo.
+  const cv = $("#globe"), ctx = cv.getContext("2d");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const land = topojson.feature(WORLD_LAND, WORLD_LAND.objects.land);
+  const graticule = d3.geoGraticule10();
+  const SPHERE = { type: "Sphere" };
+  const TILT = -18;
+  const projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
+  const path = d3.geoPath(projection, ctx);
+
+  // Cities spread across every continent so no single language is favoured. [lon, lat]
+  const CITIES = [
+    [-74.0,40.7],[-99.1,19.4],[-46.6,-23.5],[-58.4,-34.6],[-0.1,51.5],[2.35,48.86],[13.4,52.5],[37.6,55.75],
+    [31.2,30.0],[3.4,6.5],[36.8,-1.3],[28.0,-26.2],[55.3,25.2],[72.9,19.1],[77.2,28.6],[100.5,13.75],
+    [116.4,39.9],[121.5,31.2],[126.98,37.57],[139.7,35.7],[106.8,-6.2],[151.2,-33.9],[-122.4,37.8],[-79.4,43.7]
+  ];
+  const ARCS = [[4,8],[0,5],[2,9],[13,16],[19,22],[6,12],[17,21],[3,10],[7,14],[1,23],[11,20],[18,15],[22,0],[5,13]];
+  const ARC_LINES = ARCS.map(([a,b]) => ({ type: "LineString", coordinates: [CITIES[a], CITIES[b]] }));
+  const ARC_INTERP = ARCS.map(([a,b]) => d3.geoInterpolate(CITIES[a], CITIES[b]));
+
+  let W = 0, H = 0, dpr = 1, lambda = 20, t0 = performance.now(), last = t0;
+
+  function size(){
+    const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = Math.max(1, W*dpr); cv.height = Math.max(1, H*dpr);
+  }
+  new ResizeObserver(() => { size(); draw(performance.now()); }).observe(cv);
+
+  function dot(x, y, r, a){
+    ctx.fillStyle = `rgba(244,183,64,${0.2*a})`; ctx.beginPath(); ctx.arc(x, y, r*2.6, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(244,183,64,${a})`;     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+
+  function draw(now){
+    if(!W || !H) return;
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+    const R = Math.min(W*0.42, H*0.45), cx = W/2, cy = H/2 - 4;
+    projection.translate([cx, cy]).scale(R).rotate([lambda, TILT]);
+    const center = [-lambda, -TILT];
+
+    // atmosphere
+    const glow = ctx.createRadialGradient(cx, cy, R*0.85, cx, cy, R*1.3);
+    glow.addColorStop(0, "rgba(143,176,255,0.16)"); glow.addColorStop(1, "rgba(143,176,255,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R*1.3, 0, 7); ctx.fill();
+
+    // ocean, lit from the upper left
+    const ocean = ctx.createRadialGradient(cx - R*0.35, cy - R*0.4, R*0.1, cx, cy, R);
+    ocean.addColorStop(0, "#1c2848"); ocean.addColorStop(1, "#0d1428");
+    ctx.beginPath(); path(SPHERE); ctx.fillStyle = ocean; ctx.fill();
+
+    // latitude / longitude grid
+    ctx.beginPath(); path(graticule); ctx.strokeStyle = "rgba(201,214,255,0.08)"; ctx.lineWidth = 0.7; ctx.stroke();
+
+    // continents
+    ctx.beginPath(); path(land);
+    ctx.fillStyle = "rgba(143,176,255,0.16)"; ctx.fill();
+    ctx.strokeStyle = "rgba(214,224,255,0.62)"; ctx.lineWidth = 0.8; ctx.lineJoin = "round"; ctx.stroke();
+
+    // rim
+    ctx.beginPath(); path(SPHERE); ctx.strokeStyle = "rgba(143,176,255,0.4)"; ctx.lineWidth = 1.2; ctx.stroke();
+
+    // connections between cities
+    const vis = p => d3.geoDistance(p, center) < Math.PI/2 - 0.03;
+    const time = (now - t0)/1000;
+    ctx.lineWidth = 1.1;
+    ARC_LINES.forEach((line, i) => {
+      ctx.beginPath(); path(line); ctx.strokeStyle = "rgba(244,183,64,0.28)"; ctx.stroke();
+      const head = (time*0.2 + i*0.31) % 1.5;
+      if(head <= 1){ const p = ARC_INTERP[i](head); if(vis(p)){ const [x,y] = projection(p); dot(x, y, 2.2, 0.95); } }
+    });
+    CITIES.forEach(c => { if(vis(c)){ const [x,y] = projection(c); dot(x, y, 2.6, 0.9); } });
+  }
+
+  function loop(now){
+    const dt = now - last;
+    if(dt >= 33){ lambda = (lambda + dt*0.004) % 360; last = now; draw(now); } // ~4° per second, ~30 fps
+    requestAnimationFrame(loop);
+  }
+  size(); draw(performance.now());
+  if(!reduce) requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
